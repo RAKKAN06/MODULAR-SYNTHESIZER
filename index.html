@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Modular Synthesizer Expert - FULLY WORKING</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #1a1e2a;
+            font-family: 'Segoe UI', 'Monaco', monospace;
+            margin: 0;
+            padding: 20px;
+            color: #eef4ff;
+        }
+
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f1222cc;
+            backdrop-filter: blur(4px);
+            padding: 12px 20px;
+            border-radius: 32px;
+            border: 1px solid #2d3a6e;
+        }
+
+        .tool-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        button {
+            background: #2a2f4b;
+            border: none;
+            color: white;
+            font-family: inherit;
+            font-weight: bold;
+            padding: 8px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            font-size: 0.85rem;
+            border-bottom: 2px solid #4c5b8c;
+        }
+        button:active { transform: scale(0.96); }
+        button.primary {
+            background: #4a3b7c;
+            border-bottom-color: #b794f4;
+        }
+        button.warning {
+            background: #7a3b4b;
+            border-bottom-color: #ff8a7a;
+        }
+        button.success {
+            background: #2a6b3c;
+            border-bottom-color: #6fbf4c;
+        }
+
+        .module-palette {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            background: #0b0e18a0;
+            padding: 12px 20px;
+            border-radius: 48px;
+        }
+        .module-btn {
+            background: #232842;
+            padding: 8px 22px;
+            font-size: 0.9rem;
+        }
+
+        .rack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            align-items: flex-start;
+            margin-bottom: 40px;
+            min-height: 500px;
+        }
+
+        .module {
+            background: #11151fc9;
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            width: 280px;
+            border: 1px solid #2e3b55;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+        .module-header {
+            background: #1e243e;
+            padding: 12px 16px;
+            font-weight: bold;
+            border-bottom: 1px solid #2e3b60;
+            display: flex;
+            justify-content: space-between;
+        }
+        .module-title {
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .remove-module {
+            background: none;
+            border: none;
+            color: #ffaa99;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .module-body {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .control-label {
+            font-size: 0.7rem;
+            color: #9aa9c9;
+            letter-spacing: 0.5px;
+        }
+        input[type="range"] {
+            width: 100%;
+            background: #2d3555;
+            height: 4px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .patch-area {
+            margin-top: 8px;
+            background: #070b12;
+            border-radius: 20px;
+            padding: 8px;
+            font-size: 0.7rem;
+            text-align: center;
+            cursor: pointer;
+            border: 1px dashed #4f6290;
+            transition: 0.05s;
+        }
+        .patch-area:hover {
+            background: #2a3a5e;
+            border-color: #ffaa66;
+        }
+
+        .svg-canvas-container {
+            background: #03050b;
+            border-radius: 24px;
+            margin-top: 20px;
+            border: 1px solid #2e385a;
+            min-height: 320px;
+        }
+        #cablesSvg {
+            width: 100%;
+            height: 380px;
+            background: #03050b;
+            border-radius: 24px;
+            display: block;
+        }
+        .cables-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 16px;
+        }
+        .status {
+            font-size: 0.7rem;
+            color: #8bb5ff;
+        }
+        .flex-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        hr {
+            border-color: #2e3a58;
+        }
+        .warning-text {
+            color: #ffaa66;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="toolbar">
+        <div class="tool-group">
+            <button id="playBtn" class="primary">▶️ INITIALIZE & START AUDIO</button>
+            <button id="testSoundBtn" class="success">🎵 TEST BEEP</button>
+            <button id="exportBtn">💾 Export Patch</button>
+            <input type="file" id="importFile" accept=".json" style="display: none"/>
+            <button id="importBtn">📂 Import Patch</button>
+        </div>
+        <div class="status" id="audioStatus">⚠️ Click INITIALIZE first</div>
+    </div>
+
+    <div class="module-palette">
+        <button class="module-btn" data-type="osc">➕ OSC (VCO)</button>
+        <button class="module-btn" data-type="lfo">🌀 LFO</button>
+        <button class="module-btn" data-type="env">📈 Envelope ADSR</button>
+        <button class="module-btn" data-type="filter">🎛️ VCF (Lowpass)</button>
+        <button class="module-btn" data-type="delay">⏳ Delay Effect</button>
+        <button class="module-btn" data-type="seq">🔘 Step Seq (8-step)</button>
+        <button class="module-btn" data-type="output">🔊 Output VCA</button>
+    </div>
+
+    <div id="rackContainer" class="rack"></div>
+
+    <div class="svg-canvas-container">
+        <div class="cables-header">
+            <span>⚡ Patch Cables (drag from output to input)</span>
+            <button id="clearCablesBtn" class="warning" style="padding: 4px 12px;">Clear Cables</button>
+        </div>
+        <svg id="cablesSvg" viewBox="0 0 1000 400" preserveAspectRatio="none"></svg>
+    </div>
+    <hr />
+    <div class="flex-row" style="justify-content: space-between;">
+        <span>🎛️ Working Modular Synth - Connect OSC → Output to hear sound!</span>
+        <span id="connCounter"></span>
+    </div>
+</div>
+
+<script>
+    let audioCtx = null;
+    let isAudioStarted = false;
+    let modules = [];
+    let cables = [];
+    let dragState = { active: false, startModuleId: null, startOutputKey: null, startX: 0, startY: 0, tempLine: null };
+
+    function getModuleId() { 
+        return 'mod_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8); 
+    }
+
+    async function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+        }
+        isAudioStarted = true;
+        document.getElementById('audioStatus').innerHTML = '✅ Audio Active - Ready!';
+        document.getElementById('audioStatus').style.color = '#a0ffa0';
+        
+        // Restart any sequencers
+        modules.forEach(mod => {
+            if(mod.type === 'seq' && mod.start) mod.start();
+        });
+        
+        return true;
+    }
+
+    // Test function to verify audio works
+    function testBeep() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return;
+        }
+        try {
+            const oscillator = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            oscillator.connect(gain);
+            gain.connect(audioCtx.destination);
+            oscillator.frequency.value = 440;
+            gain.gain.value = 0.3;
+            oscillator.start();
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.8);
+            oscillator.stop(audioCtx.currentTime + 0.8);
+            console.log('Test beep played');
+        } catch(e) {
+            console.error('Test beep error:', e);
+        }
+    }
+
+    function createOscillatorModule() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 440;
+        gain.gain.value = 0.3;
+        osc.connect(gain);
+        osc.start();
+        
+        const module = {
+            id, type: 'osc', label: 'VCO', 
+            outputNode: gain,
+            paramMap: { freq: osc.frequency, gain: gain.gain },
+            internalOsc: osc,
+            outputs: ['SIGNAL'],
+            inputs: ['FREQ_MOD'],
+            domElement: null
+        };
+        modules.push(module);
+        renderModules();
+        renderCablesSVG();
+        return module;
+    }
+
+    function createLFO() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 2;
+        gain.gain.value = 100;
+        osc.connect(gain);
+        osc.start();
+        
+        const module = {
+            id, type: 'lfo', label: 'LFO',
+            outputNode: gain,
+            paramMap: { rate: osc.frequency, depth: gain.gain },
+            outputs: ['SIGNAL'],
+            inputs: [],
+            domElement: null
+        };
+        modules.push(module);
+        renderModules();
+        return module;
+    }
+
+    function createEnvelope() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        
+        const module = {
+            id, type: 'env', label: 'ADSR',
+            outputNode: gain,
+            paramMap: { attack: 0.05, decay: 0.1, sustain: 0.5, release: 0.2 },
+            outputs: ['CV_OUT'],
+            inputs: ['TRIGGER', 'AUDIO_IN'],
+            domElement: null,
+            trigger: function() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const a = this.paramMap.attack?.value || 0.05;
+                const d = this.paramMap.decay?.value || 0.1;
+                const s = this.paramMap.sustain?.value || 0.5;
+                const r = this.paramMap.release?.value || 0.2;
+                
+                gain.gain.cancelScheduledValues(now);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(1, now + a);
+                gain.gain.linearRampToValueAtTime(s, now + a + d);
+                setTimeout(() => {
+                    if(audioCtx && gain.gain) {
+                        const relTime = audioCtx.currentTime;
+                        gain.gain.cancelScheduledValues(relTime);
+                        gain.gain.setValueAtTime(s, relTime);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, relTime + r);
+                    }
+                }, 400);
+            }
+        };
+        modules.push(module);
+        renderModules();
+        return module;
+    }
+
+    function createFilter() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 2000;
+        filter.Q.value = 2;
+        
+        const module = {
+            id, type: 'filter', label: 'VCF',
+            outputNode: filter,
+            paramMap: { freq: filter.frequency, q: filter.Q },
+            outputs: ['SIGNAL'],
+            inputs: ['AUDIO_IN', 'FREQ_MOD'],
+            domElement: null
+        };
+        modules.push(module);
+        renderModules();
+        return module;
+    }
+
+    function createDelay() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const delay = audioCtx.createDelay(2);
+        const feedback = audioCtx.createGain();
+        const output = audioCtx.createGain();
+        delay.delayTime.value = 0.3;
+        feedback.gain.value = 0.4;
+        delay.connect(feedback);
+        feedback.connect(delay);
+        delay.connect(output);
+        
+        const module = {
+            id, type: 'delay', label: 'Delay',
+            outputNode: output,
+            paramMap: { time: delay.delayTime, feedback: feedback.gain },
+            outputs: ['SIGNAL'],
+            inputs: ['AUDIO_IN'],
+            domElement: null
+        };
+        modules.push(module);
+        renderModules();
+        return module;
+    }
+
+    function createSequencer() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        const steps = [0.3, 0.6, 0.2, 0.8, 0.4, 0.7, 0.1, 0.5];
+        let stepIndex = 0;
+        let interval = null;
+        
+        const module = {
+            id, type: 'seq', label: 'SEQ',
+            outputNode: gain,
+            paramMap: { tempo: 120 },
+            outputs: ['CV_OUT'],
+            inputs: ['CLOCK'],
+            steps, stepIndex, interval,
+            domElement: null,
+            start: function() {
+                if(this.interval) clearInterval(this.interval);
+                const bpm = this.paramMap.tempo?.value || 120;
+                this.interval = setInterval(() => {
+                    if(this.outputNode && audioCtx) {
+                        const val = this.steps[this.stepIndex % 8];
+                        this.outputNode.gain.value = val;
+                        this.stepIndex++;
+                        triggerEnvelopesFromSequencer();
+                    }
+                }, (60 / bpm) * 1000);
+            },
+            stop: function() {
+                if(this.interval) clearInterval(this.interval);
+                this.interval = null;
+            }
+        };
+        modules.push(module);
+        renderModules();
+        if(isAudioStarted) module.start();
+        return module;
+    }
+
+    function createOutput() {
+        if (!audioCtx || !isAudioStarted) {
+            alert('Please click INITIALIZE & START AUDIO first!');
+            return null;
+        }
+        
+        const id = getModuleId();
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0.5;
+        gain.connect(audioCtx.destination);
+        
+        const module = {
+            id, type: 'output', label: 'MASTER',
+            outputNode: gain,
+            paramMap: { volume: gain.gain },
+            outputs: [],
+            inputs: ['AUDIO_IN'],
+            domElement: null
+        };
+        modules.push(module);
+        renderModules();
+        return module;
+    }
+
+    function triggerEnvelopesFromSequencer() {
+        cables.forEach(cable => {
+            const fromMod = modules.find(m => m.id === cable.fromModuleId);
+            const toMod = modules.find(m => m.id === cable.toModuleId);
+            if(fromMod?.type === 'seq' && toMod?.type === 'env' && cable.toInputName === 'TRIGGER') {
+                if(toMod.trigger) toMod.trigger();
+            }
+        });
+    }
+
+    function connectModules(cable) {
+        const fromMod = modules.find(m => m.id === cable.fromModuleId);
+        const toMod = modules.find(m => m.id === cable.toModuleId);
+        if(!fromMod || !toMod) return false;
+        
+        try {
+            if(toMod.type === 'filter' && cable.toInputName === 'AUDIO_IN') {
+                fromMod.outputNode.connect(toMod.outputNode);
+                return true;
+            }
+            else if(toMod.type === 'delay' && cable.toInputName === 'AUDIO_IN') {
+                fromMod.outputNode.connect(toMod.outputNode);
+                return true;
+            }
+            else if(toMod.type === 'output' && cable.toInputName === 'AUDIO_IN') {
+                fromMod.outputNode.connect(toMod.outputNode);
+                return true;
+            }
+            else if(toMod.type === 'osc' && cable.toInputName === 'FREQ_MOD') {
+                fromMod.outputNode.connect(toMod.paramMap.freq);
+                return true;
+            }
+            else if(toMod.type === 'env' && cable.toInputName === 'AUDIO_IN') {
+                fromMod.outputNode.connect(toMod.outputNode);
+                return true;
+            }
+            else if(toMod.type === 'filter' && cable.toInputName === 'FREQ_MOD') {
+                fromMod.outputNode.connect(toMod.paramMap.freq);
+                return true;
+            }
+            else if(toMod.type === 'env' && cable.toInputName === 'TRIGGER') {
+                // Trigger is handled by sequencer, no audio connection needed
+                return true;
+            }
+        } catch(e) {
+            console.warn('Connection failed:', e);
+            return false;
+        }
+        return false;
+    }
+
+    function applyAllConnections() {
+        if (!audioCtx) return;
+        
+        // Disconnect all module outputs first
+        modules.forEach(mod => {
+            if(mod.outputNode && mod.outputNode.disconnect) {
+                try {
+                    mod.outputNode.disconnect();
+                } catch(e) {}
+            }
+        });
+        
+        // Reconnect master output to destination
+        const outMod = modules.find(m => m.type === 'output');
+        if(outMod && outMod.outputNode && audioCtx) {
+            outMod.outputNode.connect(audioCtx.destination);
+            outMod.outputNode.gain.value = 0.5;
+        }
+        
+        // Reapply all cables
+        cables.forEach(cable => connectModules(cable));
+    }
+
+    function renderModules() {
+        const container = document.getElementById('rackContainer');
+        if (!container) return;
+        container.innerHTML = '';
+        
+        modules.forEach(mod => {
+            const card = document.createElement('div');
+            card.className = 'module';
+            card.setAttribute('data-id', mod.id);
+            
+            let inputsHtml = '';
+            if (mod.type === 'osc') {
+                inputsHtml = '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="FREQ_MOD">📩 IN: FREQ_MOD (CV)</div>';
+            } else if (mod.type === 'env') {
+                inputsHtml = '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="TRIGGER">⚡ IN: TRIGGER (Gate)</div>' +
+                            '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="AUDIO_IN">📩 IN: AUDIO_IN</div>';
+            } else if (mod.type === 'filter') {
+                inputsHtml = '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="AUDIO_IN">📩 IN: AUDIO_IN</div>' +
+                            '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="FREQ_MOD">📩 IN: FREQ_MOD (CV)</div>';
+            } else if (mod.type !== 'output') {
+                inputsHtml = '<div class="patch-area" data-module="'+mod.id+'" data-port-type="input" data-port="AUDIO_IN">📩 IN: AUDIO_IN</div>';
+            }
+            
+            let controlsHtml = '';
+            for(let [key, param] of Object.entries(mod.paramMap)) {
+                let min = 0, max = 1, val = param.value;
+                if(key === 'freq' && mod.type === 'osc') { min = 20; max = 2000; val = 440; param.value = 440; }
+                if(key === 'rate') { min = 0.1; max = 20; val = 2; }
+                if(key === 'tempo') { min = 60; max = 180; val = 120; }
+                if(key === 'time') { min = 0.05; max = 1.5; val = 0.3; }
+                if(key === 'attack' || key === 'decay' || key === 'release') { min = 0.01; max = 1; val = param.value; }
+                if(key === 'sustain') { min = 0; max = 1; val = param.value; }
+                if(key === 'depth') { min = 0; max = 200; val = 100; }
+                
+                controlsHtml += `<div class="control-group">
+                    <span class="control-label">${key.toUpperCase()}</span>
+                    <input type="range" data-param="${key}" min="${min}" max="${max}" step="0.01" value="${val}">
+                </div>`;
+            }
+            
+            card.innerHTML = `
+                <div class="module-header">
+                    <span class="module-title">${mod.label} [${mod.type}]</span>
+                    <button class="remove-module" data-id="${mod.id}">✖</button>
+                </div>
+                <div class="module-body">
+                    ${controlsHtml}
+                    <div class="patch-area" data-module="${mod.id}" data-port-type="output" data-port="SIGNAL">🔌 OUT: SIGNAL</div>
+                    ${inputsHtml}
+                </div>
+            `;
+            
+            mod.domElement = card;
+            container.appendChild(card);
+            
+            // Attach event listeners to sliders
+            for(let key in mod.paramMap) {
+                const slider = card.querySelector(`[data-param="${key}"]`);
+                if(slider) {
+                    slider.addEventListener('input', (e) => {
+                        const val = parseFloat(e.target.value);
+                        if(mod.paramMap[key]) mod.paramMap[key].value = val;
+                        if(mod.type === 'seq' && key === 'tempo') {
+                            mod.stop();
+                            mod.start();
+                        }
+                    });
+                }
+            }
+        });
+        
+        attachPatchDragEvents();
+        
+        document.querySelectorAll('.remove-module').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = btn.getAttribute('data-id');
+                removeModuleById(id);
+                e.stopPropagation();
+            });
+        });
+    }
+
+    function attachPatchDragEvents() {
+        const patchAreas = document.querySelectorAll('.patch-area');
+        patchAreas.forEach(el => {
+            el.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                const moduleId = el.getAttribute('data-module');
+                const portType = el.getAttribute('data-port-type');
+                const portName = el.getAttribute('data-port');
+                
+                if(portType === 'output') {
+                    dragState.active = true;
+                    dragState.startModuleId = moduleId;
+                    dragState.startOutputKey = portName;
+                    const rect = el.getBoundingClientRect();
+                    dragState.startX = rect.left + rect.width/2;
+                    dragState.startY = rect.top + rect.height/2;
+                    document.body.style.cursor = 'crosshair';
+                    createTempLine(dragState.startX, dragState.startY, dragState.startX, dragState.startY);
+                }
+                e.preventDefault();
+            });
+        });
+        
+        window.addEventListener('mousemove', (e) => {
+            if(dragState.active) {
+                const endX = e.clientX;
+                const endY = e.clientY;
+                updateTempLine(dragState.startX, dragState.startY, endX, endY);
+            }
+        });
+        
+        window.addEventListener('mouseup', (e) => {
+            if(dragState.active) {
+                const targetEl = document.elementsFromPoint(e.clientX, e.clientY).find(el => 
+                    el.classList && el.classList.contains('patch-area') && 
+                    el.getAttribute('data-port-type') === 'input'
+                );
+                
+                if(targetEl) {
+                    const toModuleId = targetEl.getAttribute('data-module');
+                    const toInputName = targetEl.getAttribute('data-port');
+                    if(toModuleId && dragState.startModuleId && toModuleId !== dragState.startModuleId) {
+                        const newCable = { 
+                            fromModuleId: dragState.startModuleId, 
+                            fromOutputName: dragState.startOutputKey, 
+                            toModuleId, 
+                            toInputName 
+                        };
+                        cables.push(newCable);
+                        applyAllConnections();
+                        renderCablesSVG();
+                    }
+                }
+                dragState.active = false;
+                if(dragState.tempLine) dragState.tempLine.remove();
+                document.body.style.cursor = 'default';
+            }
+        });
+    }
+
+    function createTempLine(x1, y1, x2, y2) {
+        if(dragState.tempLine) dragState.tempLine.remove();
+        const svg = document.getElementById('cablesSvg');
+        if (!svg) return;
+        const rect = svg.getBoundingClientRect();
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1 - rect.left);
+        line.setAttribute('y1', y1 - rect.top);
+        line.setAttribute('x2', x2 - rect.left);
+        line.setAttribute('y2', y2 - rect.top);
+        line.setAttribute('stroke', '#ffaa66');
+        line.setAttribute('stroke-width', '3');
+        line.setAttribute('stroke-dasharray', '5,5');
+        dragState.tempLine = line;
+        svg.appendChild(line);
+    }
+
+    function updateTempLine(x1, y1, x2, y2) {
+        if(dragState.tempLine){
+            const svg = document.getElementById('cablesSvg');
+            if (!svg) return;
+            const rect = svg.getBoundingClientRect();
+            dragState.tempLine.setAttribute('x1', x1 - rect.left);
+            dragState.tempLine.setAttribute('y1', y1 - rect.top);
+            dragState.tempLine.setAttribute('x2', x2 - rect.left);
+            dragState.tempLine.setAttribute('y2', y2 - rect.top);
+        }
+    }
+
+    function renderCablesSVG() {
+        const svg = document.getElementById('cablesSvg');
+        if (!svg) return;
+        svg.innerHTML = '';
+        const svgRect = svg.getBoundingClientRect();
+        
+        cables.forEach(cable => {
+            const fromMod = modules.find(m => m.id === cable.fromModuleId);
+            const toMod = modules.find(m => m.id === cable.toModuleId);
+            
+            if(fromMod?.domElement && toMod?.domElement) {
+                const fromOutput = fromMod.domElement.querySelector('.patch-area[data-port-type="output"]');
+                const toInput = toMod.domElement.querySelector(`.patch-area[data-port-type="input"][data-port="${cable.toInputName}"]`);
+                
+                if(fromOutput && toInput) {
+                    const fromRect = fromOutput.getBoundingClientRect();
+                    const toRect = toInput.getBoundingClientRect();
+                    const x1 = fromRect.left + fromRect.width/2 - svgRect.left;
+                    const y1 = fromRect.top + fromRect.height/2 - svgRect.top;
+                    const x2 = toRect.left + toRect.width/2 - svgRect.left;
+                    const y2 = toRect.top + toRect.height/2 - svgRect.top;
+                    
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', x1);
+                    line.setAttribute('y1', y1);
+                    line.setAttribute('x2', x2);
+                    line.setAttribute('y2', y2);
+                    line.setAttribute('stroke', '#6c9eff');
+                    line.setAttribute('stroke-width', '3');
+                    svg.appendChild(line);
+                }
+            }
+        });
+        
+        const counter = document.getElementById('connCounter');
+        if (counter) counter.innerText = `${cables.length} cable(s)`;
+    }
+
+    function removeModuleById(id) {
+        const mod = modules.find(m => m.id === id);
+        if(mod) {
+            if(mod.stop) mod.stop();
+            if(mod.outputNode && mod.outputNode.disconnect) {
+                try { mod.outputNode.disconnect(); } catch(e) {}
+            }
+        }
+        modules = modules.filter(m => m.id !== id);
+        cables = cables.filter(c => c.fromModuleId !== id && c.toModuleId !== id);
+        renderModules();
+        applyAllConnections();
+        renderCablesSVG();
+    }
+
+    function clearCables() {
+        cables = [];
+        applyAllConnections();
+        renderCablesSVG();
+    }
+
+    function exportPatch() {
+        const data = { 
+            modules: modules.map(m => ({ id: m.id, type: m.type })), 
+            cables: cables 
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'modular_patch.json';
+        a.click();
+    }
+
+    async function importPatch(file) {
+        const text = await file.text();
+        const patch = JSON.parse(text);
+        
+        // Stop all sequencers and disconnect
+        modules.forEach(m => { if(m.stop) m.stop(); });
+        modules = [];
+        cables = patch.cables || [];
+        
+        // Recreate modules
+        for(let modDef of patch.modules) {
+            switch(modDef.type) {
+                case 'osc': createOscillatorModule(); break;
+                case 'lfo': createLFO(); break;
+                case 'env': createEnvelope(); break;
+                case 'filter': createFilter(); break;
+                case 'delay': createDelay(); break;
+                case 'seq': createSequencer(); break;
+                case 'output': createOutput(); break;
+            }
+        }
+        
+        renderModules();
+        applyAllConnections();
+        renderCablesSVG();
+    }
+
+    // Event listeners
+    document.getElementById('playBtn').addEventListener('click', async () => {
+        await initAudio();
+        // Auto-create default working patch if no modules exist
+        if(modules.length === 0) {
+            createOscillatorModule();
+            createOutput();
+            setTimeout(() => {
+                if(modules.length >= 2) {
+                    cables.push({
+                        fromModuleId: modules[0].id,
+                        fromOutputName: 'SIGNAL',
+                        toModuleId: modules[1].id,
+                        toInputName: 'AUDIO_IN'
+                    });
+                    applyAllConnections();
+                    renderCablesSVG();
+                    console.log('Default patch created: OSC → Output');
+                }
+            }, 100);
+        }
+    });
+    document.getElementById('testSoundBtn').addEventListener('click', testBeep);
+    document.getElementById('exportBtn').addEventListener('click', exportPatch);
+    document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+    document.getElementById('importFile').addEventListener('change', (e) => { 
+        if(e.target.files[0]) importPatch(e.target.files[0]); 
+    });
+    document.getElementById('clearCablesBtn').addEventListener('click', clearCables);
+    
+    document.querySelectorAll('.module-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if(!audioCtx || !isAudioStarted) {
+                alert('Please click INITIALIZE & START AUDIO first!');
+                return;
+            }
+            const type = btn.getAttribute('data-type');
+            switch(type) {
+                case 'osc': createOscillatorModule(); break;
+                case 'lfo': createLFO(); break;
+                case 'env': createEnvelope(); break;
+                case 'filter': createFilter(); break;
+                case 'delay': createDelay(); break;
+                case 'seq': createSequencer(); break;
+                case 'output': createOutput(); break;
+            }
+            applyAllConnections();
+            renderCablesSVG();
+        });
+    });
+    
+    setInterval(() => renderCablesSVG(), 200);
+    window.addEventListener('resize', () => renderCablesSVG());
+    
+    console.log('Ready - Click INITIALIZE & START AUDIO to begin');
+</script>
+</body>
+</html>
